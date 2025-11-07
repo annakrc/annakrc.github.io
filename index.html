@@ -1,1 +1,363 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Freimaurer-Chiffre (Pigpen) — Experimentierseite</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#7dd3fc;
+    --muted:#94a3b8;
+    --glass: rgba(255,255,255,0.04);
+  }
+  body{
+    margin:0;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg,#071024 0%, #071827 100%);
+    color:#e6eef8;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    padding:28px;
+  }
+  .wrap{
+    max-width:1024px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns: 1fr 420px;
+    gap:20px;
+    align-items:start;
+  }
+  header{
+    grid-column:1 / -1;
+    margin-bottom:6px;
+  }
+  h1{ margin:0; font-size:22px; letter-spacing:-0.02em;}
+  p.lead{ margin:6px 0 18px; color:var(--muted); }
+  .card{
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    padding:18px;
+    border-radius:12px;
+    box-shadow: 0 6px 18px rgba(2,6,23,0.6);
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+  .controls { display:flex; gap:8px; margin-bottom:12px; }
+  textarea{
+    width:100%;
+    min-height:120px;
+    resize:vertical;
+    padding:12px;
+    background:var(--glass);
+    border-radius:8px;
+    border:1px solid rgba(255,255,255,0.03);
+    color:var(--accent);
+    font-size:14px;
+  }
+  button{
+    background:linear-gradient(180deg,var(--accent), #2bb3e6);
+    color:#04202a;
+    border:0;
+    padding:8px 12px;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:600;
+  }
+  .muted{ color:var(--muted); font-size:13px; }
+  .output{
+    margin-top:12px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    align-items:center;
+  }
+  .symbol{
+    width:54px;
+    height:54px;
+    display:inline-grid;
+    place-items:center;
+    background:rgba(255,255,255,0.02);
+    border-radius:8px;
+    border:1px solid rgba(255,255,255,0.03);
+    cursor:pointer;
+    transition:transform .12s ease, background .12s;
+    position:relative;
+  }
+  .symbol:hover{ transform:translateY(-4px); background:rgba(125,211,252,0.04); }
+  .symbol .hint{
+    position:absolute;
+    bottom:6px;
+    left:6px;
+    right:6px;
+    text-align:center;
+    font-weight:700;
+    font-size:13px;
+    color:var(--muted);
+    display:none;
+    background:rgba(0,0,0,0.25);
+    padding:2px 4px;
+    border-radius:6px;
+  }
+  .symbol.revealed .hint{ display:block; color:var(--accent); }
+  .legend { display:grid; grid-template-columns: repeat(3,1fr); gap:8px; margin-top:12px; }
+  .grid-example{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    justify-content:flex-start;
+    flex-wrap:wrap;
+  }
+  .small-sym{ width:34px; height:34px; display:grid; place-items:center; background:transparent; border-radius:6px; border:1px solid rgba(255,255,255,0.03);}
+  footer{ grid-column:1 / -1; margin-top:18px; color:var(--muted); font-size:13px; text-align:center;}
+  @media (max-width:920px){
+    .wrap{ grid-template-columns: 1fr; padding:0 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Freimaurer-Chiffre (Pigpen) — interaktiv ausprobieren</h1>
+    <p class="lead">Die Freimaurer-Chiffre (auch <em>Pigpen</em> oder Masonic cipher) ist eine einfache Substitutions-Chiffre, die Buchstaben durch geometrische Symbole ersetzt. Gib Text ein, um die Symbole zu sehen. Klicke auf ein Symbol, um den Buchstaben anzuzeigen.</p>
+  </header>
+
+  <section class="card">
+    <h2 style="margin-top:0">Eingabe</h2>
+    <div class="muted">Nur Buchstaben A–Z werden verschlüsselt; andere Zeichen bleiben unverändert.</div>
+    <textarea id="plain" placeholder="Gib hier deinen Text ein — z. B. 'HALLO FREIMAURER'"></textarea>
+    <div class="controls" style="margin-top:8px">
+      <button id="encodeBtn">Verschlüsseln (Symbole anzeigen)</button>
+      <button id="clearBtn" style="background:transparent;color:var(--accent);border:1px solid rgba(125,211,252,0.18)">Löschen</button>
+    </div>
+
+    <div id="output" class="output" aria-live="polite"></div>
+
+    <p class="muted" style="margin-top:10px">Tipp: Auf ein Symbol klicken zeigt den Buchstaben. Du kannst die Symbole kopieren (Rechtsklick → Kopieren) wenn dein Browser das SVG-Textkopieren unterstützt.</p>
+  </section>
+
+  <aside class="card">
+    <h3 style="margin-top:0">Schema der Freimaurer-Chiffre</h3>
+    <div class="muted">Übersicht der typischen Pigpen-Gitter (A–I, J–R, S–Z)</div>
+    <div style="margin-top:10px" class="grid-example" id="legend">
+      <!-- Platz für kleine Symbole -->
+    </div>
+
+    <div style="margin-top:12px" class="muted">Bedienung: Klick auf Symbol → Buchstabe einblenden. Du kannst zwischen Gross-/Kleinschreibung wechseln (Eingabe unabhängig).</div>
+    <div style="margin-top:10px; display:flex; gap:8px;">
+      <button id="revealAll" style="background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--accent)">Alle Buchstaben anzeigen</button>
+      <button id="hideAll" style="background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)">Verstecken</button>
+    </div>
+  </aside>
+
+  <footer class="muted">Hinweis: Diese Seite ist zu Lern-/Demonstrationszwecken. Die Freimaurer-Chiffre ist nicht sicher für echte Geheimhaltung.</footer>
+</div>
+
+<script>
+/*
+  Implementation of the Pigpen / Masonic cipher visualization.
+  Mapping:
+   - Letters A-I: positions 0..8 in the first 3x3 grid (no dot = normal)
+   - Letters J-R: same shape but with a dot inside (or alternative grid) -> we will use dots to differentiate
+   - Letters S-Z: X shapes (first X for S-W, second X for X-Z with dot) — simplified mapping shown below.
+*/
+
+// Build mapping data: we'll map A-Z onto the common pigpen shapes.
+const pigpenMap = {}; // letter -> {type: 'grid'|'grid-dot'|'x'|'x-dot', row, col, group}
+const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+(function buildMap(){
+  // A-I: first 3x3 (no dot)
+  let idx = 0;
+  for(let r=0;r<3;r++){
+    for(let c=0;c<3;c++){
+      pigpenMap[letters[idx]] = {type:'grid', row:r, col:c};
+      idx++;
+      if(idx>=9) break;
+    }
+    if(idx>=9) break;
+  }
+  // J-R: second 3x3 (with dot)
+  for(let r=0;r<3;r++){
+    for(let c=0;c<3;c++){
+      pigpenMap[letters[idx]] = {type:'grid-dot', row:r, col:c};
+      idx++;
+      if(idx>=18) break;
+    }
+    if(idx>=18) break;
+  }
+  // S-W: first X (no dot) -> positions 0..4 across X
+  for(let i=0;i<5;i++){
+    pigpenMap[letters[idx]] = {type:'x', pos:i}; idx++;
+  }
+  // X-Z: second X (with dot) -> positions 0..2
+  for(let i=0;i<3;i++){
+    pigpenMap[letters[idx]] = {type:'x-dot', pos:i}; idx++;
+  }
+})();
+
+function createPigpenSVG(info, letter, size=44){
+  // Returns an SVG element string representing the pigpen symbol for the given mapping info.
+  // We'll draw with simple strokes: 3x3 grid is like a tic-tac-toe; cell position draws the two sides of the cell that form the "pigpen" segment.
+  const stroke = '#cfeffd';
+  const strokeWidth = 2;
+  const pad = 6;
+  const svgSize = size;
+  // helpers to return path shapes for cell at row,col
+  if(info.type === 'grid' || info.type === 'grid-dot'){
+    // We'll draw the whole 3x3 grid lightly, then highlight the cell's "corner" lines.
+    // But classic pigpen draws the cell's sides (L-shapes) depending on location. To simplify: draw the full grid lines then overlay a thicker "frame" for the cell.
+    const cellW = (svgSize - pad*2)/3;
+    const cellH = cellW;
+    const x = pad + info.col*cellW;
+    const y = pad + info.row*cellH;
+    // Frame path for the cell: draw three sides of the cell box (like an open frame) consistent with pigpen:
+    // We'll draw vertical/horizontal lines for the grid lightly and inside draw a thicker X-shaped frame for the cell edges.
+    // For simplicity, draw rectangle border for the cell but "open" the side facing inside center (not exact but good visually)
+    const gridLines = [];
+    // vertical lines
+    for(let i=0;i<=3;i++){
+      const gx = pad + i*cellW;
+      gridLines.push(`<line x1="${gx}" y1="${pad}" x2="${gx}" y2="${pad+3*cellH}" stroke="${stroke}" stroke-opacity="0.45" stroke-width="1"/>`);
+    }
+    // horizontal
+    for(let i=0;i<=3;i++){
+      const gy = pad + i*cellH;
+      gridLines.push(`<line x1="${pad}" y1="${gy}" x2="${pad+3*cellW}" y2="${gy}" stroke="${stroke}" stroke-opacity="0.45" stroke-width="1"/>`);
+    }
+    // frame for cell (thicker)
+    const frame = `<rect x="${x+3}" y="${y+3}" width="${cellW-6}" height="${cellH-6}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}"/>`;
+    const dot = (info.type === 'grid-dot') ? `<circle cx="${x+cellW/2}" cy="${y+cellH/2}" r="${3}" fill="${stroke}" />` : '';
+    return `<svg viewBox="0 0 ${svgSize} ${svgSize}" width="${svgSize}" height="${svgSize}" xmlns="http://www.w3.org/2000/svg" aria-label="Pigpen ${letter}">
+      ${gridLines.join('')}
+      ${frame}
+      ${dot}
+    </svg>`;
+  } else if(info.type === 'x' || info.type === 'x-dot'){
+    // Draw two diagonal lines forming an X and thicker segment at the pos location (we'll emphasize a corner)
+    const center = svgSize/2;
+    const pad2 = 10;
+    const lines = `<line x1="${pad2}" y1="${pad2}" x2="${svgSize-pad2}" y2="${svgSize-pad2}" stroke="${stroke}" stroke-opacity="0.45" stroke-width="1"/>
+                   <line x1="${svgSize-pad2}" y1="${pad2}" x2="${pad2}" y2="${svgSize-pad2}" stroke="${stroke}" stroke-opacity="0.45" stroke-width="1"/>`;
+    // emphasize one branch based on pos: pos 0 -> upper arm, 1 -> right, 2 -> lower, 3 -> left, 4 -> center-ish
+    // We'll draw a thicker little stroke near a certain quadrant.
+    const dot = (info.type === 'x-dot') ? `<circle cx="${center}" cy="${center}" r="3" fill="${stroke}" />` : '';
+    // Visual marker: small thick segment determined by pos
+    const pos = info.pos || 0;
+    let marker='';
+    if(pos===0) marker = `<line x1="${center}" y1="${pad2}" x2="${center+6}" y2="${center-6}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`;
+    if(pos===1) marker = `<line x1="${svgSize-pad2}" y1="${center}" x2="${center+6}" y2="${center+6}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`;
+    if(pos===2) marker = `<line x1="${center}" y1="${svgSize-pad2}" x2="${center-6}" y2="${center+6}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`;
+    if(pos===3) marker = `<line x1="${pad2}" y1="${center}" x2="${center-6}" y2="${center-6}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`;
+    if(pos===4) marker = `<circle cx="${center}" cy="${center}" r="6" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}"/>`;
+    return `<svg viewBox="0 0 ${svgSize} ${svgSize}" width="${svgSize}" height="${svgSize}" xmlns="http://www.w3.org/2000/svg" aria-label="Pigpen ${letter}">
+      ${lines}
+      ${marker}
+      ${dot}
+    </svg>`;
+  }
+  // fallback
+  return `<svg viewBox="0 0 44 44" width="44" height="44" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="transparent"/></svg>`;
+}
+
+// encode plain text -> array of nodes (symbols or text nodes)
+function encodeText(plain){
+  const out = [];
+  for(const ch of plain){
+    if(/[A-Za-z]/.test(ch)){
+      const upper = ch.toUpperCase();
+      const info = pigpenMap[upper];
+      if(info){
+        const svg = createPigpenSVG(info, upper, 44);
+        out.push({type:'symbol', letter:upper, svg});
+      } else {
+        // fallback: treat as unchanged
+        out.push({type:'text', char:ch});
+      }
+    } else {
+      // keep spaces/punctuations
+      out.push({type:'text', char:ch});
+    }
+  }
+  return out;
+}
+
+const outputDiv = document.getElementById('output');
+const encodeBtn = document.getElementById('encodeBtn');
+const clearBtn = document.getElementById('clearBtn');
+const plainTA = document.getElementById('plain');
+const legendDiv = document.getElementById('legend');
+const revealAllBtn = document.getElementById('revealAll');
+const hideAllBtn = document.getElementById('hideAll');
+
+function renderLegend(){
+  // show small symbols for key letters A..Z compactly
+  legendDiv.innerHTML = '';
+  for(const L of "ABCDEFGHIJKLMNOPQRSTUVWXYZ"){
+    const info = pigpenMap[L];
+    const s = createPigpenSVG(info,L,32);
+    const span = document.createElement('span');
+    span.className = 'small-sym';
+    span.innerHTML = s;
+    span.title = L;
+    legendDiv.appendChild(span);
+  }
+}
+renderLegend();
+
+function renderOutputNodes(nodes){
+  outputDiv.innerHTML = '';
+  for(const n of nodes){
+    if(n.type === 'text'){
+      const span = document.createElement('span');
+      span.className = 'muted';
+      span.style.padding = '6px 8px';
+      span.style.borderRadius = '6px';
+      span.style.background = 'transparent';
+      span.textContent = n.char;
+      outputDiv.appendChild(span);
+    } else if(n.type === 'symbol'){
+      const el = document.createElement('button');
+      el.type='button';
+      el.className='symbol';
+      el.title = `Symbol für ${n.letter} — klicken zum anzeigen`;
+      el.innerHTML = n.svg + `<div class="hint">${n.letter}</div>`;
+      // toggle reveal on click
+      el.addEventListener('click', ()=> el.classList.toggle('revealed'));
+      outputDiv.appendChild(el);
+    }
+  }
+}
+
+encodeBtn.addEventListener('click', ()=>{
+  const text = plainTA.value || '';
+  const nodes = encodeText(text);
+  renderOutputNodes(nodes);
+});
+
+clearBtn.addEventListener('click', ()=>{
+  plainTA.value = '';
+  outputDiv.innerHTML = '';
+});
+
+revealAllBtn.addEventListener('click', ()=>{
+  document.querySelectorAll('.symbol').forEach(s => s.classList.add('revealed'));
+});
+hideAllBtn.addEventListener('click', ()=>{
+  document.querySelectorAll('.symbol').forEach(s => s.classList.remove('revealed'));
+});
+
+// Bonus: encode on paste/enter
+plainTA.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)){
+    e.preventDefault();
+    encodeBtn.click();
+  }
+});
+
+// initial demo
+plainTA.value = "HALLO FREIMAURER";
+encodeBtn.click();
+
+</script>
+</body>
+</html>
 
